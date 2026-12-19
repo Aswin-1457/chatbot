@@ -37,7 +37,7 @@
 
   --shadow-input: 0 8px 28px rgba(0, 0, 0, 0.28);
   --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.18);
-  --overlay: rgba(0, 0, 0, 0.6);
+  --overlay: rgba(0, 0, 0, 0.65);
 }
 
 /* Light mode overrides */
@@ -69,7 +69,7 @@
 
   --shadow-input: 0 6px 22px rgba(15, 23, 42, 0.08);
   --shadow-card: 0 2px 8px rgba(15, 23, 42, 0.05);
-  --overlay: rgba(15, 23, 42, 0.35);
+  --overlay: rgba(15, 23, 42, 0.42);
 }
 
 /* Reset & Base Styles */
@@ -92,7 +92,8 @@ body {
 }
 
 button,
-textarea {
+textarea,
+input {
   font-family: inherit;
   color: inherit;
 }
@@ -101,6 +102,10 @@ button {
   cursor: pointer;
   background: none;
   border: none;
+}
+
+a {
+  color: var(--accent);
 }
 
 .hidden {
@@ -357,7 +362,7 @@ button {
   display: none;
 }
 
-/* API Status Badge */
+/* API Status Badge Button */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -369,13 +374,19 @@ button {
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--text-secondary);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.status-badge:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
 }
 
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--text-muted);
+  background-color: var(--status-warn);
 }
 
 .status-badge.online .status-dot {
@@ -384,10 +395,6 @@ button {
 
 .status-badge.warning .status-dot {
   background-color: var(--status-warn);
-}
-
-.status-badge.offline .status-dot {
-  background-color: var(--status-error);
 }
 
 /* =========================================================
@@ -526,7 +533,6 @@ button {
   }
 }
 
-/* User message aligned to the right as a clean pill bubble */
 .message-row.user {
   justify-content: flex-end;
 }
@@ -544,7 +550,6 @@ button {
   font-size: 0.96rem;
 }
 
-/* AI message aligned left with assistant avatar */
 .avatar {
   width: 32px;
   height: 32px;
@@ -583,7 +588,6 @@ button {
   margin-bottom: 4px;
 }
 
-/* Formatted Markdown Elements inside AI Messages */
 .message-body p {
   margin-bottom: 10px;
 }
@@ -815,6 +819,152 @@ button {
 }
 
 /* =========================================================
+   API Key Settings Modal
+   ========================================================= */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 60;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--bg-sidebar);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.modal-header h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.modal-notice {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.modal-notice code {
+  background-color: var(--bg-surface);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.82em;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.input-with-toggle {
+  display: flex;
+  gap: 8px;
+}
+
+.modal-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.modal-input:focus {
+  border-color: var(--accent);
+}
+
+.toggle-key-btn {
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.toggle-key-btn:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.modal-actions-right {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.modal-btn {
+  padding: 9px 15px;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.modal-btn.primary {
+  background-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.modal-btn.primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.modal-btn.secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.modal-btn.secondary:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.modal-btn.danger {
+  background-color: var(--bg-error);
+  color: var(--text-error);
+  border: 1px solid var(--border-error);
+}
+
+/* =========================================================
    Responsive Design (Tablets & Mobile)
    ========================================================= */
 @media (max-width: 768px) {
@@ -851,10 +1001,6 @@ button {
     max-width: 88%;
   }
 
-  .status-badge {
-    display: none;
-  }
-
   .composer-wrapper {
     padding: 8px 12px 14px;
   }
@@ -863,4 +1009,3 @@ button {
     padding: 18px 12px 12px;
   }
 }
-

@@ -1,8 +1,20 @@
 /* =========================================================
-   Smart AI Chatbot — Frontend Logic
-   Handles UI interactions, theme switching, conversation
-   context, safe markdown formatting, and Flask API calls.
+   Smart AI Chatbot — Pure Frontend Logic (GitHub Pages)
+   Connects directly to the Google Gemini REST API using the
+   user's own API key stored locally in the browser.
+   No backend server required; no key is stored in GitHub.
    ========================================================= */
+
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const STORAGE_KEY_API = "smart-ai-gemini-api-key";
+const STORAGE_KEY_MODEL = "smart-ai-gemini-model";
+const STORAGE_KEY_THEME = "smart-ai-theme";
+const MAX_HISTORY_MESSAGES = 40;
+
+const SYSTEM_INSTRUCTION =
+  "You are Smart AI Chatbot, a helpful, clear, and friendly AI assistant. " +
+  "Give accurate, well-structured, and concise answers. " +
+  "Use Markdown formatting (such as bullet points and code blocks) when it improves readability.";
 
 // DOM Element References
 const sidebar = document.getElementById("sidebar");
@@ -11,6 +23,7 @@ const menuBtn = document.getElementById("menuBtn");
 const closeSidebarBtn = document.getElementById("closeSidebarBtn");
 
 const newChatBtn = document.getElementById("newChatBtn");
+const apiKeyBtn = document.getElementById("apiKeyBtn");
 const clearChatBtn = document.getElementById("clearChatBtn");
 const headerClearBtn = document.getElementById("headerClearBtn");
 const themeToggleBtn = document.getElementById("themeToggleBtn");
@@ -31,10 +44,21 @@ const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
 const sendBtn = document.getElementById("sendBtn");
 
+// API Key Modal Elements
+const apiKeyModal = document.getElementById("apiKeyModal");
+const apiKeyForm = document.getElementById("apiKeyForm");
+const apiKeyInput = document.getElementById("apiKeyInput");
+const modelInput = document.getElementById("modelInput");
+const toggleKeyVisibilityBtn = document.getElementById("toggleKeyVisibilityBtn");
+const removeKeyBtn = document.getElementById("removeKeyBtn");
+const closeModalBtn = document.getElementById("closeModalBtn");
+const cancelModalBtn = document.getElementById("cancelModalBtn");
+
 // Application State
-// Each item has the shape: { role: "user" | "model", text: "..." }
+// Each item has shape: { role: "user" | "model", text: "..." }
 let conversationHistory = [];
 let isGenerating = false;
+let pendingPromptAfterKey = null;
 
 const ASSISTANT_ICON_SVG = `
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -48,8 +72,8 @@ const ASSISTANT_ICON_SVG = `
    ========================================================= */
 function init() {
   loadSavedTheme();
+  updateStatusBadge();
   attachEventListeners();
-  checkBackendHealth();
   updateSendButtonState();
 }
 
@@ -67,13 +91,23 @@ function attachEventListeners() {
   // Theme toggle
   themeToggleBtn.addEventListener("click", toggleTheme);
 
+  // API key modal controls
+  apiKeyBtn.addEventListener("click", () => openApiKeyModal());
+  statusBadge.addEventListener("click", () => openApiKeyModal());
+  closeModalBtn.addEventListener("click", closeApiKeyModal);
+  cancelModalBtn.addEventListener("click", closeApiKeyModal);
+  apiKeyModal.addEventListener("click", (event) => {
+    if (event.target === apiKeyModal) closeApiKeyModal();
+  });
+  toggleKeyVisibilityBtn.addEventListener("click", toggleApiKeyVisibility);
+  removeKeyBtn.addEventListener("click", removeSavedApiKey);
+  apiKeyForm.addEventListener("submit", saveApiKeySettings);
+
   // Starter prompt buttons
   starterCards.forEach((card) => {
     card.addEventListener("click", () => {
       const prompt = card.getAttribute("data-prompt");
       if (prompt && !isGenerating) {
-        messageInput.value = prompt;
-        autoResizeTextarea();
         sendMessage(prompt);
       }
     });
@@ -93,7 +127,6 @@ function attachEventListeners() {
     updateSendButtonState();
   });
 
-  // Enter sends message; Shift+Enter inserts a new line
   messageInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -104,19 +137,102 @@ function attachEventListeners() {
     }
   });
 
-  // Close mobile sidebar if resized up to desktop
   window.addEventListener("resize", () => {
     if (window.innerWidth > 768) {
       closeMobileSidebar();
     }
   });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !apiKeyModal.classList.contains("hidden")) {
+      closeApiKeyModal();
+    }
+  });
+}
+
+/* =========================================================
+   API Key Storage (Browser localStorage only)
+   ========================================================= */
+function getStoredApiKey() {
+  return (localStorage.getItem(STORAGE_KEY_API) || "").trim();
+}
+
+function getStoredModel() {
+  return (localStorage.getItem(STORAGE_KEY_MODEL) || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+}
+
+function updateStatusBadge() {
+  const hasKey = Boolean(getStoredApiKey());
+  statusBadge.classList.remove("online", "warning");
+
+  if (hasKey) {
+    statusBadge.classList.add("online");
+    statusText.textContent = "Gemini Ready";
+  } else {
+    statusBadge.classList.add("warning");
+    statusText.textContent = "Add API Key";
+  }
+}
+
+function openApiKeyModal(promptToSendLater = null) {
+  pendingPromptAfterKey = promptToSendLater;
+  const savedKey = getStoredApiKey();
+  apiKeyInput.value = savedKey;
+  apiKeyInput.type = "password";
+  toggleKeyVisibilityBtn.textContent = "Show";
+  modelInput.value = getStoredModel();
+  removeKeyBtn.classList.toggle("hidden", !savedKey);
+  apiKeyModal.classList.remove("hidden");
+  closeMobileSidebar();
+  setTimeout(() => apiKeyInput.focus(), 50);
+}
+
+function closeApiKeyModal() {
+  apiKeyModal.classList.add("hidden");
+  pendingPromptAfterKey = null;
+}
+
+function toggleApiKeyVisibility() {
+  const isHidden = apiKeyInput.type === "password";
+  apiKeyInput.type = isHidden ? "text" : "password";
+  toggleKeyVisibilityBtn.textContent = isHidden ? "Hide" : "Show";
+}
+
+function saveApiKeySettings(event) {
+  event.preventDefault();
+  const key = apiKeyInput.value.trim();
+  const model = modelInput.value.trim() || DEFAULT_MODEL;
+
+  if (!key) {
+    apiKeyInput.focus();
+    return;
+  }
+
+  localStorage.setItem(STORAGE_KEY_API, key);
+  localStorage.setItem(STORAGE_KEY_MODEL, model);
+  updateStatusBadge();
+
+  const queuedPrompt = pendingPromptAfterKey;
+  closeApiKeyModal();
+
+  if (queuedPrompt && !isGenerating) {
+    sendMessage(queuedPrompt);
+  } else {
+    messageInput.focus();
+  }
+}
+
+function removeSavedApiKey() {
+  localStorage.removeItem(STORAGE_KEY_API);
+  updateStatusBadge();
+  closeApiKeyModal();
 }
 
 /* =========================================================
    Theme Management (Dark / Light)
    ========================================================= */
 function loadSavedTheme() {
-  const saved = localStorage.getItem("smart-ai-theme") || "dark";
+  const saved = localStorage.getItem(STORAGE_KEY_THEME) || "dark";
   applyTheme(saved);
 }
 
@@ -124,7 +240,7 @@ function toggleTheme() {
   const current = document.documentElement.getAttribute("data-theme") || "dark";
   const next = current === "dark" ? "light" : "dark";
   applyTheme(next);
-  localStorage.setItem("smart-ai-theme", next);
+  localStorage.setItem(STORAGE_KEY_THEME, next);
 }
 
 function applyTheme(theme) {
@@ -162,31 +278,6 @@ function closeMobileSidebar() {
 }
 
 /* =========================================================
-   Backend Health Check
-   ========================================================= */
-async function checkBackendHealth() {
-  try {
-    const response = await fetch("/api/health");
-    if (!response.ok) throw new Error("Health check failed");
-
-    const data = await response.json();
-    statusBadge.classList.remove("online", "warning", "offline");
-
-    if (data.api_key_configured) {
-      statusBadge.classList.add("online");
-      statusText.textContent = "Gemini Ready";
-    } else {
-      statusBadge.classList.add("warning");
-      statusText.textContent = "API Key Missing";
-    }
-  } catch {
-    statusBadge.classList.remove("online", "warning", "offline");
-    statusBadge.classList.add("offline");
-    statusText.textContent = "Server Offline";
-  }
-}
-
-/* =========================================================
    Input Helpers
    ========================================================= */
 function autoResizeTextarea() {
@@ -214,11 +305,8 @@ function escapeHtml(text) {
 
 function formatInlineMarkdown(escapedText) {
   return escapedText
-    // Inline code: `code`
     .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
-    // Bold: **text**
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    // Italic: *text*
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
 }
 
@@ -233,7 +321,6 @@ function formatAssistantMessage(rawText) {
       html += formatTextBlocks(regularText);
     }
 
-    // If a code block follows this text segment
     if (i + 2 < parts.length) {
       const language = escapeHtml(parts[i + 1] || "code");
       const codeContent = escapeHtml(parts[i + 2].replace(/\n$/, ""));
@@ -255,7 +342,7 @@ function formatAssistantMessage(rawText) {
 function formatTextBlocks(text) {
   const lines = text.trim().split("\n");
   let html = "";
-  let inList = null; // "ul" or "ol"
+  let inList = null;
   let paragraphLines = [];
 
   const flushParagraph = () => {
@@ -282,7 +369,6 @@ function formatTextBlocks(text) {
       continue;
     }
 
-    // Headings (#, ##, ###)
     const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
     if (headingMatch) {
       flushParagraph();
@@ -292,7 +378,6 @@ function formatTextBlocks(text) {
       continue;
     }
 
-    // Unordered list (- or *)
     const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
     if (ulMatch) {
       flushParagraph();
@@ -305,7 +390,6 @@ function formatTextBlocks(text) {
       continue;
     }
 
-    // Ordered list (1. 2. ...)
     const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
     if (olMatch) {
       flushParagraph();
@@ -430,9 +514,7 @@ function appendTypingIndicator() {
 
 function removeTypingIndicator() {
   const indicator = document.getElementById("typingIndicatorRow");
-  if (indicator) {
-    indicator.remove();
-  }
+  if (indicator) indicator.remove();
 }
 
 function appendErrorMessage(errorMessage, retryPrompt) {
@@ -475,15 +557,34 @@ function appendErrorMessage(errorMessage, retryPrompt) {
 }
 
 /* =========================================================
-   Conversation Actions (Send, New Chat, Clear Chat)
+   Direct Gemini REST API Call
    ========================================================= */
+function friendlyApiError(status, apiMessage) {
+  if (status === 400 || status === 401 || status === 403) {
+    if (apiMessage && /api key/i.test(apiMessage)) {
+      return "Invalid Gemini API key. Click 'API Key' in the sidebar to check it.";
+    }
+    return apiMessage || "Invalid request or unauthorized API key.";
+  }
+  if (status === 404) {
+    return apiMessage || `Model '${getStoredModel()}' not found. Check the model name in API Key settings.`;
+  }
+  if (status === 429) {
+    return "Rate limit or quota exceeded for the Gemini API. Please wait a moment and try again.";
+  }
+  return apiMessage || `Gemini API returned status ${status}. Please try again.`;
+}
+
 async function sendMessage(userText) {
-  // First message sets the sidebar session title
+  if (!getStoredApiKey()) {
+    openApiKeyModal(userText);
+    return;
+  }
+
   if (conversationHistory.length === 0) {
     updateChatTitle(userText);
   }
 
-  // Clear input immediately for responsive feel
   messageInput.value = "";
   autoResizeTextarea();
   appendUserMessage(userText);
@@ -492,56 +593,77 @@ async function sendMessage(userText) {
 }
 
 async function requestAiReply(userText) {
+  const apiKey = getStoredApiKey();
+  if (!apiKey) {
+    openApiKeyModal(userText);
+    return;
+  }
+
+  const model = getStoredModel();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  // Include recent conversation history for multi-turn context
+  const contents = conversationHistory.slice(-MAX_HISTORY_MESSAGES).map((turn) => ({
+    role: turn.role,
+    parts: [{ text: turn.text }],
+  }));
+  contents.push({
+    role: "user",
+    parts: [{ text: userText }],
+  });
+
   isGenerating = true;
   updateSendButtonState();
   appendTypingIndicator();
 
-  // Save a snapshot of previous turns to keep conversation context
-  const historyToSend = [...conversationHistory];
-
   try {
-    const response = await fetch("/api/chat", {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        message: userText,
-        history: historyToSend,
+        system_instruction: {
+          parts: [{ text: SYSTEM_INSTRUCTION }],
+        },
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+        },
       }),
     });
 
-    let data = {};
-    try {
-      data = await response.json();
-    } catch {
-      throw new Error("Received an invalid response from the server.");
-    }
-
+    const data = await response.json().catch(() => ({}));
     removeTypingIndicator();
 
     if (!response.ok) {
-      throw new Error(data.error || `Request failed with status ${response.status}.`);
+      const apiMessage = data?.error?.message || "";
+      throw new Error(friendlyApiError(response.status, apiMessage));
     }
 
-    const aiReply = data.reply;
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const aiReply = parts
+      .map((part) => (typeof part.text === "string" ? part.text : ""))
+      .join("")
+      .trim();
+
     if (!aiReply) {
-      throw new Error("Gemini returned an empty response. Please try again.");
+      throw new Error("Gemini did not return a text response. Please try rephrasing your question.");
     }
 
-    // Store both turns in memory so the next question preserves context
     conversationHistory.push({ role: "user", text: userText });
     conversationHistory.push({ role: "model", text: aiReply });
 
     appendAssistantMessage(aiReply);
   } catch (error) {
     removeTypingIndicator();
-    const friendlyMessage =
+    const message =
       error instanceof TypeError
-        ? "Could not reach the backend server. Please make sure the Flask server is running."
+        ? "Network error while contacting Google Gemini. Please check your internet connection."
         : error.message || "Something went wrong while contacting Gemini.";
 
-    appendErrorMessage(friendlyMessage, userText);
+    appendErrorMessage(message, userText);
   } finally {
     isGenerating = false;
     updateSendButtonState();
@@ -567,4 +689,3 @@ function resetConversation(askConfirmation) {
 
 // Start the app
 init();
-
