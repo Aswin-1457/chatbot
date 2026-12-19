@@ -216,7 +216,7 @@ function saveApiKeySettings(event) {
   closeApiKeyModal();
 
   if (queuedPrompt && !isGenerating) {
-    sendMessage(queuedPrompt);
+    requestAiReply(queuedPrompt);
   } else {
     messageInput.focus();
   }
@@ -557,6 +557,129 @@ function appendErrorMessage(errorMessage, retryPrompt) {
 }
 
 /* =========================================================
+   Basic Conversation (Used only when no API key is saved)
+   Handles simple greetings & small talk, then gently asks
+   for a Gemini API key for full AI-powered questions.
+   ========================================================= */
+function getBasicReply(rawText) {
+  const text = rawText.toLowerCase().trim().replace(/[!?.,]+$/g, "").trim();
+
+  if (/^(hi|hii+|hello|hey|helo|yo|namaste|sup)$/.test(text)) {
+    return {
+      text: "Hello! Nice to meet you! How are you doing today? You can chat casually here, or add your Gemini API key when you want full AI answers.",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^good morning$/.test(text)) {
+    return {
+      text: "Good morning! Hope you have a great day ahead. What's on your mind?",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^good afternoon$/.test(text)) {
+    return {
+      text: "Good afternoon! How is your day going so far?",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^good evening$/.test(text)) {
+    return {
+      text: "Good evening! How can I brighten up your evening?",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^(how are you|how are u|how r u|how's it going|hows it going|what's up|whats up)$/.test(text)) {
+    return {
+      text: "I'm doing great, thanks for asking! How are you? Whenever you'd like to ask detailed questions, just add your Gemini API key.",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^(who are you|what are you|what is your name|what's your name|whats your name)$/.test(text)) {
+    return {
+      text: "I'm **Smart AI Chatbot**! Right now I can handle basic greetings. Add your free Google Gemini API key to unlock full AI conversations, coding help, and answers to any question.",
+      showKeyButton: true,
+    };
+  }
+
+  if (/^(what can you do|help)$/.test(text)) {
+    return {
+      text: "Without an API key, I can handle basic greetings and small talk. Once you add your **Google Gemini API key** (stored only in your browser), I can answer questions, write & explain code, draft emails, brainstorm ideas, and remember your conversation context!",
+      showKeyButton: true,
+    };
+  }
+
+  if (/^(thanks|thank you|thank u|thx|ty|thanks a lot)$/.test(text)) {
+    return {
+      text: "You're welcome! Happy to help anytime.",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^(bye|goodbye|see you|see ya|good night|gn|take care)$/.test(text)) {
+    return {
+      text: "Goodbye! Have a wonderful day. Come back anytime!",
+      showKeyButton: false,
+    };
+  }
+
+  if (/^(ok|okay|k|cool|nice|great|awesome|fine|good|i am good|im good|i'm good)$/.test(text)) {
+    return {
+      text: "Glad to hear that! Feel free to say hi or add your Gemini API key below to start asking full AI questions.",
+      showKeyButton: false,
+    };
+  }
+
+  // Any real / detailed question asks briefly for the Gemini API key
+  return {
+    text: "That's a great question! To give you a real AI-powered answer using **Google Gemini**, please add your free API key below. It is saved only in your browser and never uploaded to GitHub.",
+    showKeyButton: true,
+  };
+}
+
+function appendBasicAssistantMessage(text, showKeyButton, pendingPrompt) {
+  const row = document.createElement("div");
+  row.className = "message-row assistant";
+
+  const avatar = document.createElement("div");
+  avatar.className = "avatar assistant";
+  avatar.innerHTML = ASSISTANT_ICON_SVG;
+
+  const content = document.createElement("div");
+  content.className = "message-content";
+
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+  meta.textContent = "Smart AI Chatbot";
+
+  const body = document.createElement("div");
+  body.className = "message-body";
+  body.innerHTML = formatAssistantMessage(text);
+  attachCopyButtons(body);
+
+  content.appendChild(meta);
+  content.appendChild(body);
+
+  if (showKeyButton) {
+    const keyBtn = document.createElement("button");
+    keyBtn.type = "button";
+    keyBtn.className = "inline-key-btn";
+    keyBtn.textContent = "Add Gemini API Key";
+    keyBtn.addEventListener("click", () => openApiKeyModal(pendingPrompt || null));
+    content.appendChild(keyBtn);
+  }
+
+  row.appendChild(avatar);
+  row.appendChild(content);
+  messagesList.appendChild(row);
+  scrollToBottom();
+}
+
+/* =========================================================
    Direct Gemini REST API Call
    ========================================================= */
 function friendlyApiError(status, apiMessage) {
@@ -576,11 +699,6 @@ function friendlyApiError(status, apiMessage) {
 }
 
 async function sendMessage(userText) {
-  if (!getStoredApiKey()) {
-    openApiKeyModal(userText);
-    return;
-  }
-
   if (conversationHistory.length === 0) {
     updateChatTitle(userText);
   }
@@ -588,6 +706,32 @@ async function sendMessage(userText) {
   messageInput.value = "";
   autoResizeTextarea();
   appendUserMessage(userText);
+
+  // If no API key is configured yet, handle basic conversation first
+  // and ask briefly for the API key on fuller questions.
+  if (!getStoredApiKey()) {
+    const basic = getBasicReply(userText);
+    isGenerating = true;
+    updateSendButtonState();
+    appendTypingIndicator();
+
+    setTimeout(() => {
+      removeTypingIndicator();
+      if (!basic.showKeyButton) {
+        conversationHistory.push({ role: "user", text: userText });
+        conversationHistory.push({ role: "model", text: basic.text });
+      }
+      appendBasicAssistantMessage(
+        basic.text,
+        basic.showKeyButton,
+        basic.showKeyButton ? userText : null
+      );
+      isGenerating = false;
+      updateSendButtonState();
+      messageInput.focus();
+    }, 450);
+    return;
+  }
 
   await requestAiReply(userText);
 }
@@ -689,3 +833,4 @@ function resetConversation(askConfirmation) {
 
 // Start the app
 init();
+

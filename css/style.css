@@ -694,6 +694,25 @@ a {
   background-color: var(--bg-error);
 }
 
+/* Inline prompt button when API key is needed for full AI replies */
+.inline-key-btn {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background-color: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.inline-key-btn:hover {
+  background-color: var(--accent-hover);
+}
+
 /* Typing / Loading Indicator */
 .typing-indicator {
   display: inline-flex;
@@ -1009,3 +1028,4 @@ a {
     padding: 18px 12px 12px;
   }
 }
+
