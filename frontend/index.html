@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart AI Chatbot</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Mobile backdrop overlay shown when the sidebar drawer is open -->
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Sidebar navigation">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+            </svg>
+          </div>
+          <span class="brand-name">Smart AI Chatbot</span>
+        </div>
+
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Close sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <button id="newChatBtn" class="new-chat-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span>New Chat</span>
+      </button>
+
+      <!-- Current session section -->
+      <div class="sidebar-section">
+        <p class="sidebar-section-label">Current Session</p>
+        <div id="activeChatItem" class="chat-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span id="activeChatTitle" class="chat-item-title">New conversation</span>
+        </div>
+        <p class="session-note">
+          Messages stay in memory for the current chat only. Starting a new chat resets context.
+        </p>
+      </div>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="sidebar-footer">
+        <button id="clearChatBtn" class="sidebar-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+          </svg>
+          <span>Clear Chat</span>
+        </button>
+
+        <button id="themeToggleBtn" class="sidebar-action-btn" type="button" aria-label="Toggle color theme">
+          <svg id="themeIconSun" class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+          <svg id="themeIconMoon" class="theme-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <span id="themeToggleLabel">Light Mode</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="main-panel">
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="header-left">
+          <button id="menuBtn" class="icon-btn" type="button" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <h1 class="header-title">Smart AI Chatbot</h1>
+        </div>
+
+        <div class="header-right">
+          <div id="statusBadge" class="status-badge" title="Backend connection status">
+            <span class="status-dot"></span>
+            <span id="statusText">Checking...</span>
+          </div>
+          <button id="headerClearBtn" class="icon-btn" type="button" title="Clear Chat" aria-label="Clear Chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6" />
+              <path d="M14 11v6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Conversation Container -->
+      <section id="chatContainer" class="chat-container" aria-live="polite" aria-label="Conversation">
+        <!-- Welcome screen (hidden once messages exist) -->
+        <div id="welcomeScreen" class="welcome-screen">
+          <div class="welcome-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+            </svg>
+          </div>
+          <h2 class="welcome-heading">How can I help you today?</h2>
+          <p class="welcome-subtext">
+            Ask a question, brainstorm ideas, debug code, or pick a prompt below to start chatting.
+          </p>
+
+          <div class="starter-grid">
+            <button class="starter-card" type="button"
+              data-prompt="Explain how a Python Flask web app works in simple beginner-friendly terms.">
+              <span class="starter-title">Learn Flask</span>
+              <span class="starter-desc">Understand how backend routes work in simple terms</span>
+            </button>
+            <button class="starter-card" type="button"
+              data-prompt="Write a clean Python function to check if a word is a palindrome and explain each line.">
+              <span class="starter-title">Write Python Code</span>
+              <span class="starter-desc">Palindrome checker with line-by-line explanation</span>
+            </button>
+            <button class="starter-card" type="button"
+              data-prompt="Give me 5 practical tips to stay focused while studying or coding.">
+              <span class="starter-title">Study &amp; Focus Tips</span>
+              <span class="starter-desc">Practical habits for better deep work</span>
+            </button>
+            <button class="starter-card" type="button"
+              data-prompt="Help me draft a short, polite email asking a colleague for a project update.">
+              <span class="starter-title">Draft an Email</span>
+              <span class="starter-desc">Short, polite message for a quick status check</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Messages get appended here dynamically -->
+        <div id="messagesList" class="messages-list"></div>
+      </section>
+
+      <!-- Bottom Input Area -->
+      <footer class="composer-wrapper">
+        <form id="chatForm" class="composer" novalidate>
+          <textarea
+            id="messageInput"
+            class="message-input"
+            rows="1"
+            placeholder="Message Smart AI Chatbot..."
+            aria-label="Message input"
+          ></textarea>
+
+          <button id="sendBtn" class="send-btn" type="submit" disabled aria-label="Send message">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="19" x2="12" y2="5" />
+              <polyline points="5 12 12 5 19 12" />
+            </svg>
+          </button>
+        </form>
+        <p class="disclaimer">
+          Smart AI Chatbot is powered by Google Gemini. AI responses can be inaccurate — please verify important information.
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <script src="/js/script.js"></script>
+</body>
+</html>
+
